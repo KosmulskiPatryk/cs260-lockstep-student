@@ -42,8 +42,14 @@ int main(void)
 {
 	ShowConsole();
 
-	//TODO: initialize winsock
+	//initialize winsock
 	// -- if it fails, output to cerr and return 1
+	WSADATA wsaData;
+	int result = WSAStartup(MAKEWORD(2, 2),&wsaData);
+	if (result != 0) {
+		std::cerr << "WSAStartup: " << result << std::endl;
+		return 1;
+	}
 
 
 	// establish the initial window settings

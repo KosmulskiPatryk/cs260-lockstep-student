@@ -79,12 +79,42 @@ void LockstepConnectingState_Init()
 		return;
 	}
 
-	//TODO: make the socket non-blocking
+	//make the socket non-blocking
+	u_long mode = 1;
+	int err = ioctlsocket(connecting_socket,FIONBIO,&mode);
+	if (err != 0) {
+		err = WSAGetLastError();
+		std::cerr << "ioctlsocket: " << err << std::endl;
+		return;
+	}
 
-	//TODO: set the UDP socket to reference the specified port on the local machine (127.0.0.1)
+
+	//Set the UDP socket to reference the specified port on the local machine (127.0.0.1)
 	// -- which API lets you later use send/recv on a UDP socket?
+	sockaddr_in myAddr;
+	memset(myAddr.sin_zero, 0, sizeof(myAddr.sin_zero));
+	myAddr.sin_family = AF_INET;
+	myAddr.sin_port = htons(connecting_port);
 
-	//TODO: send a buffer containing the word "Lockstep" to the server
+	//Converts IPv4 to its binary form
+	int result = inet_pton(myAddr.sin_family,"127.0.0.1",&myAddr.sin_addr);
+	if (result != 1) {
+		err = WSAGetLastError();
+		std::cerr << "inet_pton: " << err << std::endl;
+		return;
+	}
+
+
+	//send a buffer containing the word "Lockstep" to the server
+	const char* msg = "LockStep";
+	result = sendto(connecting_socket, msg, static_cast<int>(std::strlen(msg)), 0, reinterpret_cast<const sockaddr*>(&myAddr),static_cast<int>(sizeof(myAddr))
+	);
+
+	if (result == SOCKET_ERROR) {
+		err = WSAGetLastError();
+		std::cerr << "sendto: " << err << std::endl;
+		return;
+	}
 
 	std::cout << "Attempting to connect to a game server on port " << connecting_port << std::endl;
 }
