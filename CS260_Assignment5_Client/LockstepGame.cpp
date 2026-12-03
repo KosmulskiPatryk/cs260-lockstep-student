@@ -15,7 +15,6 @@
 
 constexpr int kNetworkBufferSize = 1500;
 
-
 /// <summary>
 /// Handles errors from socket functions, including transitioning to different game states.
 /// </summary>
@@ -53,7 +52,13 @@ LockstepGame::LockstepGame(const SOCKET socket, const bool is_host)
 {
 	network_buffer_ = new char[kNetworkBufferSize];
 	
-	//TODO: set the socket as non-blocking
+	//set the socket as non-blocking
+	u_long mode = 1;
+	int err = ioctlsocket(socket_, FIONBIO, &mode);
+	if (err != 0 &&
+		LockstepGame_HandleSocketError("Error when setting socket as non-blocking")) {
+		return;
+	}
 
 	// calculate the center of the board, and move the two players just off of the center in opposite directions
 	const auto midpoint_x = board_.GetTileCountX() / 2;
@@ -100,8 +105,12 @@ void LockstepGame::Update()
 		// serialize the local state
 		const auto send_size = SerializeLocalState();
 		
-		//TODO: send the state to the remote player
+		//send the state to the remote player
 		// -- don't forget to handle errors appropriately with the LockstepGame_HandleSocketErrors function!
+		int result = send(socket_, network_buffer_, static_cast<int>(send_size), 0);
+		if (result == SOCKET_ERROR && LockstepGame_HandleSocketError("Error on sending ")) {
+			return;
+		}
 
 		// mark that we sent this update, so we do not send it again
 		is_local_update_sent_ = true;
@@ -110,8 +119,13 @@ void LockstepGame::Update()
 		std::cout << "Sending local update for turn " << turn_number_ << " to remote." << std::endl;
 	}
 
-	//TODO: attempt to receive data from the remote player
-	const int res = 0; // replace "0" with recv...
+	//attempt to receive data from the remote player
+	const int res = recv(socket_, network_buffer_, kNetworkBufferSize, 0);
+	if (res == SOCKET_ERROR &&
+		LockstepGame_HandleSocketError("Error when receiving")) {
+		return;
+	}
+
 	// if we received a packet, deserialize it as remote data
 	if (res > 0)
 	{
@@ -181,11 +195,10 @@ std::string LockstepGame::GetDescription() const
 /// <returns>The number of bytes serialized.</returns>
 size_t LockstepGame::SerializeLocalState() const
 {
-	//TODO: serialize the turn number, identifying this move
+	//serialize the turn number, identifying this move
+	//serialize the uncommitted board position of the local player
 
-	//TODO: serialize the uncommitted board position of the local player
-
-	return sizeof(turn_number_) + sizeof(local_player_.current_position);
+	return 100;
 }
 
 
@@ -199,6 +212,7 @@ void LockstepGame::DeserializeRemoteState(const size_t bytes_received)
 	assert(bytes_received >= sizeof(turn_number_) + sizeof(remote_player_.current_position));
 
 	//TODO: deserialize the turn number
+
 	const auto remote_turn_number = 0; // replace "0" with the deserialized data...
 
 	// log the data received

@@ -21,6 +21,7 @@ u_short hosting_port;
 SOCKET hosting_socket;
 std::string hosting_text;
 
+#define BUF_LEN 1400
 
 /// <summary>
 /// Handles errors from socket functions, including transitioning to different game states.
@@ -66,9 +67,32 @@ void LockstepHostingState_Init()
 		return;
 	}
 	
-	//TODO: set the socket as non-blocking
-	
-	//TODO: bind the hosting socket to the specified port on the local machine (127.0.0.1)
+	//set the socket as non-blocking
+	u_long mode = 1;
+	int err = ioctlsocket(hosting_socket, FIONBIO, &mode);
+	if (err != 0 && 
+		LockstepHostingState_HandleSocketError("Error when setting socket as non-blocking")) {
+		return;
+	}
+
+	//bind the hosting socket to the specified port on the local machine (127.0.0.1)
+	sockaddr_in myAddr;
+	memset(myAddr.sin_zero, 0, sizeof(myAddr.sin_zero));
+	myAddr.sin_family = AF_INET;
+	myAddr.sin_port = htons(hosting_port);
+
+	int result = inet_pton(myAddr.sin_family, "127.0.0.1", &myAddr.sin_addr);
+	if (result != 1 &&
+		LockstepHostingState_HandleSocketError("Error when creating an address")) {
+		return;
+	}
+
+	result = bind(hosting_socket, (SOCKADDR*)&myAddr, sizeof(myAddr));
+	if (result == SOCKET_ERROR&&
+		LockstepHostingState_HandleSocketError("Error when binding")) {
+		return;
+	}
+
 
 	std::cout << "Hosting a game server on port " << hosting_port << std::endl;
 }
@@ -87,21 +111,33 @@ void LockstepHostingState_Update()
 		return;
 	}
 
-	//TODO: attempt to receive a message from a connecting client, using recvfrom
+	//attempt to receive a message from a connecting client, using recvfrom
 	// -- note that this must be recvfrom, since we don't (yet) know the identity of the other machine...
-	int res = 0; // replace "0" with recvfrom...
-	 
+	char buf[BUF_LEN + 1];
+	sockaddr_in fromAddr;
+	int fromAddrSize = sizeof(fromAddr);
+	int res = recvfrom(hosting_socket, buf, BUF_LEN, 0, (SOCKADDR*)&fromAddr,&fromAddrSize);
+	if (res == SOCKET_ERROR && 
+		LockstepHostingState_HandleSocketError("Error when receiving")) {
+		return;
+	}
 	// if any bytes are received (don't bother to parse):
 	if (res > 0)
 	{
 		std::cout << "Received a message from a potential player, acknowledging..." << std::endl;
 		
-		//TODO: set the hosting socket to reference the address the message was received from
+		//set the hosting socket to reference the address the message was received from
 		// -- the same API we used in LockstepConnectingState - the one that lets us use send/recv with a UDP socket...
 		// We can use connect() even though we're using UDP. That makes using send() and recv() instead of sendto and recvfrom
-
-		//TODO: send an acknowledgement message, "LetUsBegin"
-		
+		res = connect(hosting_socket, (sockaddr*)&fromAddr, fromAddrSize);
+		if (res == SOCKET_ERROR && LockstepHostingState_HandleSocketError("Error when Connecting to address")) {
+			return;
+		}
+		//send an acknowledgement message, "LetUsBegin"
+		int bytesSent = send(hosting_socket, "LetUsBegin", 11, 0);
+		if (bytesSent == SOCKET_ERROR && LockstepHostingState_HandleSocketError("Error when sending LetUsBegin")) {
+			return;
+		}
 		// -- move on to lockstep gameplay, using the hosting socket, in host mode
 		std::cout << "Successfully hosting a game on port " << hosting_port << " with another user, moving on to gameplay..." << std::endl;
 		PlayGame(new LockstepGame(hosting_socket, true));

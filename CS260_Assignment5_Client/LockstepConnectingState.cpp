@@ -23,7 +23,7 @@ SOCKET connecting_socket = INVALID_SOCKET;
 float connecting_timeout_secs = 3.0f;
 std::string connecting_text;
 
-
+#define BUF_LEN 1400
 /// <summary>
 /// Handles errors from socket functions, including transitioning to different game states.
 /// </summary>
@@ -82,9 +82,8 @@ void LockstepConnectingState_Init()
 	//make the socket non-blocking
 	u_long mode = 1;
 	int err = ioctlsocket(connecting_socket,FIONBIO,&mode);
-	if (err != 0) {
-		err = WSAGetLastError();
-		std::cerr << "ioctlsocket: " << err << std::endl;
+	if (err != 0 &&
+		LockstepConnectingState_HandleSocketError("Error when setting socket to non-blocking")) {
 		return;
 	}
 
@@ -98,21 +97,20 @@ void LockstepConnectingState_Init()
 
 	//Converts IPv4 to its binary form
 	int result = inet_pton(myAddr.sin_family,"127.0.0.1",&myAddr.sin_addr);
-	if (result != 1) {
-		err = WSAGetLastError();
-		std::cerr << "inet_pton: " << err << std::endl;
+	if (result != 1&&
+		LockstepConnectingState_HandleSocketError("Error when creating an address")) {
 		return;
 	}
 
-
+	result = connect(connecting_socket, (sockaddr*)&myAddr, static_cast<int>(sizeof(myAddr)));
+	if (result == SOCKET_ERROR && LockstepConnectingState_HandleSocketError("Error when creating connecting to server")) {
+		return;
+	}
 	//send a buffer containing the word "Lockstep" to the server
 	const char* msg = "LockStep";
-	result = sendto(connecting_socket, msg, static_cast<int>(std::strlen(msg)), 0, reinterpret_cast<const sockaddr*>(&myAddr),static_cast<int>(sizeof(myAddr))
-	);
-
-	if (result == SOCKET_ERROR) {
-		err = WSAGetLastError();
-		std::cerr << "sendto: " << err << std::endl;
+	result = send(connecting_socket, msg, static_cast<int>(std::strlen(msg)), 0);
+	if (result == SOCKET_ERROR&&
+		LockstepConnectingState_HandleSocketError("Error when sending")) {
 		return;
 	}
 
@@ -144,9 +142,13 @@ void LockstepConnectingState_Update()
 		return;
 	}
 
-	//TODO: attempt to receive a response from a hosting server
-	int res = 0; // replace "0" with the recv call...
-
+	//attempt to receive a response from a hosting server
+	char buf[BUF_LEN + 1];
+	int res = recv(connecting_socket, buf, BUF_LEN, 0);
+	if (res == SOCKET_ERROR &&
+		LockstepConnectingState_HandleSocketError("Error when receiving")) {
+		return;
+	}
 	// if any bytes are received (don't bother to parse), then assume we're ready to play, and transition to PlayGame, re-using the socket, as non-host
 	if (res > 0)
 	{
