@@ -57,7 +57,7 @@ void LockstepHostingState_Init()
 	hosting_text += std::to_string(hosting_port);
 	hosting_text += ", waiting for other player...";
 
-	//create the UDP socket for hosting a lockstep game server
+	//DONE: create the UDP socket for hosting a lockstep game server
 	// -- note the pattern from LockstepConnectingState.cpp... and make sure you're handling errors!
 	// -- note the pattern for calling the _HandleSocketError function... you'll want to use that pattern again for all other socket functions!
 	hosting_socket = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
@@ -67,7 +67,7 @@ void LockstepHostingState_Init()
 		return;
 	}
 	
-	//set the socket as non-blocking
+	//DONE: set the socket as non-blocking
 	u_long mode = 1;
 	int err = ioctlsocket(hosting_socket, FIONBIO, &mode);
 	if (err != 0 && 
@@ -75,7 +75,7 @@ void LockstepHostingState_Init()
 		return;
 	}
 
-	//bind the hosting socket to the specified port on the local machine (127.0.0.1)
+	//DONE: bind the hosting socket to the specified port on the local machine (127.0.0.1)
 	sockaddr_in myAddr;
 	memset(myAddr.sin_zero, 0, sizeof(myAddr.sin_zero));
 	myAddr.sin_family = AF_INET;
@@ -111,7 +111,7 @@ void LockstepHostingState_Update()
 		return;
 	}
 
-	//attempt to receive a message from a connecting client, using recvfrom
+	//DONE: attempt to receive a message from a connecting client, using recvfrom
 	// -- note that this must be recvfrom, since we don't (yet) know the identity of the other machine...
 	char buf[BUF_LEN + 1];
 	sockaddr_in fromAddr;
@@ -126,14 +126,14 @@ void LockstepHostingState_Update()
 	{
 		std::cout << "Received a message from a potential player, acknowledging..." << std::endl;
 		
-		//set the hosting socket to reference the address the message was received from
+		//DONE:set the hosting socket to reference the address the message was received from
 		// -- the same API we used in LockstepConnectingState - the one that lets us use send/recv with a UDP socket...
 		// We can use connect() even though we're using UDP. That makes using send() and recv() instead of sendto and recvfrom
 		res = connect(hosting_socket, (sockaddr*)&fromAddr, fromAddrSize);
 		if (res == SOCKET_ERROR && LockstepHostingState_HandleSocketError("Error when Connecting to address")) {
 			return;
 		}
-		//send an acknowledgement message, "LetUsBegin"
+		//DONE: send an acknowledgement message, "LetUsBegin"
 		int bytesSent = send(hosting_socket, "LetUsBegin", 11, 0);
 		if (bytesSent == SOCKET_ERROR && LockstepHostingState_HandleSocketError("Error when sending LetUsBegin")) {
 			return;

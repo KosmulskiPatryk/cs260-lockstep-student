@@ -42,7 +42,7 @@ int main(void)
 {
 	ShowConsole();
 
-	//initialize winsock
+	//DONE: initialize winsock
 	// -- if it fails, output to cerr and return 1
 	WSADATA wsaData;
 	int result = WSAStartup(MAKEWORD(2, 2),&wsaData);
